@@ -34,7 +34,7 @@ test('no, denied, invalid, future or expired choice never contacts analytics', (
   }
 });
 test('valid opt-in loads analytics only on eligible pages and keeps ad consent denied', () => {
-  for (const pathname of ['/', '/index.html', '/en/', '/en/index.html', '/fr/', '/fr/index.html', '/careers/3d-creative-artist.html']) {
+  for (const pathname of ['/', '/index.html', '/en/', '/en/index.html', '/fr/', '/fr/index.html']) {
     const result = run({ saved: preference(true), pathname });
     assert.equal(result.scripts.length, 1);
     const consent = result.window.dataLayer[0][2];

@@ -8,13 +8,6 @@ The primary French query is **maquette orbitale 3D**. The French and English hom
 | --- | --- | --- |
 | French | maquette orbitale 3D | /pages/solutions/maquette-3d.html |
 | English | orbital 3D model; interactive 3D property model | /pages/solutions/3d-model.html |
-| Spanish | maqueta 3D interactiva inmobiliaria | /es/maqueta-3d-interactiva.html |
-| German | interaktives 3D-Immobilienmodell | /de/interaktives-3d-immobilienmodell.html |
-| Italian | modello 3D immobiliare interattivo | /it/modello-3d-immobiliare-interattivo.html |
-| Portuguese | maquete 3D interativa | /pt/maquete-3d-interativa.html |
-| Hindi | इंटरैक्टिव 3D प्रॉपर्टी मॉडल | /hi/interactive-3d-property-model.html |
-| Simplified Chinese | 房地产交互式3D模型 | /zh/interactive-3d-property-model.html |
-| Japanese | 不動産 インタラクティブ3Dモデル | /ja/interactive-3d-property-model.html |
 
 These phrases are initial translations for the product category, not verified search-volume findings. Nine languages are the initial scope, rather than an exhaustive definition of “all major languages”. Review translations with native speakers and refine the wording using actual search-query data by market. The seven new pages contain translated product explanations; the linked live demonstration keeps its existing interface language. Their contact action opens email directly, while the established French and English pages keep their contact flow.
 

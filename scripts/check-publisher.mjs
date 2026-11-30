@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const blogFiles = fs.readdirSync(path.join(root, 'pages/blog')).filter(file => file.endsWith('.html')).map(file => `pages/blog/${file}`);
-const files = [...new Set([...execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/), ...blogFiles])];
+const files = [...new Set([...execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/), ...blogFiles])].filter(file => fs.existsSync(path.join(root, file)));
 const adSnippet = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3386025353566002"\n     crossorigin="anonymous"></script>';
 for (const file of files) {
   const html = read(file);
@@ -27,7 +27,7 @@ for (const file of files) {
     assert.ok(fs.existsSync(path.join(root, target.slice(1))), `Missing local target ${target} in ${file}`);
   }
 }
-for (const file of ['index.html', 'en/index.html', 'fr/index.html', 'careers/3d-creative-artist.html', 'privacy-policy.html']) {
+for (const file of ['index.html', 'en/index.html', 'fr/index.html', 'privacy-policy.html']) {
   assert.equal((read(file).match(/src="\/assets\/js\/privacy.js"/g) || []).length, 1, `Privacy controller: ${file}`);
   assert.ok(read(file).includes(file === 'privacy-policy.html' ? 'id="cookies"' : '/privacy-policy.html#cookies'), `Preferences access: ${file}`);
 }

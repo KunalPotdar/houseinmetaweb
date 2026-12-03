@@ -69,7 +69,7 @@ ${l.sections.map(([title, copy]) => `<article class="product-detail"><h2>${esc(t
 for (const [file, lang, homepage, other] of [['index.html', 'en', '/', '/fr/'], ['en/index.html', 'en', '/', '/fr/'], ['fr/index.html', 'fr', '/fr/', '/']]) {
   let html = read(file);
   const product = locales.find(l => l.lang === lang);
-  const l = lang === 'en' ? { ...product, title: '3D floor plans and walkthroughs for home buyers & renovators', description: 'Visualize future homes and renovations in 3D. HouseInMeta helps home buyers, renovators, architects and interior designers explore floor plans, layouts, sunlight and finishes before making a decision.' } : { ...product, title: 'Expériences immobilières 3D interactives', description: 'Découvrez les maquettes orbitales, catalogues de maisons et visites immersives 3D de HouseInMeta pour présenter vos projets immobiliers.' };
+  const l = lang === 'en' ? { ...product, title: '3D floor plans and walkthroughs for home buyers & renovators', description: 'Visualize future homes and renovations in 3D. Explore floor plans, layouts, sunlight and finishes before you buy, build or renovate with HouseInMeta.' } : { ...product, title: 'Maquette orbitale 3D et visites immobilières interactives', description: 'Maquettes orbitales 3D, catalogues de maisons et visites immersives pour présenter vos programmes immobiliers neufs et aider les acheteurs à se projeter.' };
   html = html.replace(/<title>.*?<\/title>/, `<title>${esc(l.title)} | HouseInMeta</title>`);
   html = html.replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${esc(l.description)}">`);
   for (const prop of ['og:description']) html = html.replace(new RegExp(`<meta property="${prop}"[^>]*>`), `<meta property="${prop}" content="${esc(l.description)}">`);
@@ -98,8 +98,61 @@ for (const file of ['index.html', 'en/index.html', 'fr/index.html', ...locales.s
   write(file, html);
 }
 
-const blogPages = fs.readdirSync(path.join(root, 'pages/blog')).filter(file => file.endsWith('.html')).map(file => `/pages/blog/${file}`);
-const pages = ['/', '/fr/', ...locales.map(l => `/${l.file}`), '/contact.html', ...blogPages];
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(p => `  <url><loc>${origin}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+// Blog articles: related-article links (internal linking), breadcrumbs and complete BlogPosting data.
+const text = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&rsquo;/g, '’').replace(/\s+/g, ' ').trim();
+const tagsOf = s => new Set(text(s).replace(/&middot;/g, '·').toUpperCase().split(/[·.?]/).map(t => t.trim()).filter(Boolean));
+const posts = fs.readdirSync(path.join(root, 'pages/blog')).filter(file => file.endsWith('.html')).map(file => {
+  const p = `pages/blog/${file}`;
+  const html = read(p);
+  const pick = re => html.match(re)?.[1];
+  return {
+    file: p, url: `${origin}/${p}`, html,
+    title: text(pick(/<h1[^>]*>([\s\S]*?)<\/h1>/)),
+    headline: text(pick(/<title>([\s\S]*?)<\/title>/).replace(/\s*\|\s*HouseInMeta\s*$/, '')),
+    description: pick(/<meta name="description" content="([^"]+)"/),
+    image: pick(/<meta property="og:image" content="([^"]+)"/),
+    date: pick(/<time datetime="([^"]+)"/) || pick(/"datePublished":"([^"]+)"/),
+    tags: tagsOf(pick(/<p class="eyebrow">([\s\S]*?)<\/p>/) || '')
+  };
+}).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const publisher = { '@type': 'Organization', '@id': `${origin}/#organization`, name: 'HouseInMeta', url: `${origin}/`, logo: { '@type': 'ImageObject', url: `${origin}/assets/images/HouseInMeta-newlogo.png` } };
+for (const post of posts) {
+  let html = post.html.replace(/\n?<!-- blog-seo:start -->[\s\S]*?<!-- blog-seo:end -->/g, '');
+  // Most-shared topic tags first, newest article as the tie-breaker.
+  const related = posts.filter(p => p !== post)
+    .map(p => ({ p, score: [...p.tags].filter(t => post.tags.has(t)).length }))
+    .sort((a, b) => b.score - a.score || (b.p.date || '').localeCompare(a.p.date || '')).slice(0, 3).map(r => r.p);
+  const aside = `<aside class="article-summary" aria-labelledby="related-heading"><h2 id="related-heading">Related articles</h2><ul>${related.map(r => `<li><a href="/${r.file}">${esc(r.title)}</a></li>`).join('')}</ul><p><a href="/journal/">Browse all articles in the HouseInMeta Journal &rarr;</a></p></aside>`;
+  html = html.replace('</article>', `\n<!-- blog-seo:start -->\n${aside}\n<!-- blog-seo:end -->\n</article>`);
+  // Complete the existing BlogPosting rather than replacing hand-written fields.
+  html = html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (whole, json) => {
+    const data = JSON.parse(json);
+    if (data['@type'] !== 'BlogPosting') return whole;
+    if (post.image && !data.image) data.image = post.image;
+    if (post.date && !data.datePublished) data.datePublished = post.date;
+    if (data.datePublished && !data.dateModified) data.dateModified = data.datePublished;
+    data.author = { '@type': 'Organization', name: 'HouseInMeta', url: `${origin}/` };
+    data.publisher = publisher;
+    data.mainEntityOfPage = { '@type': 'WebPage', '@id': post.url };
+    return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  });
+  const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', `${origin}/`], ['Journal', `${origin}/journal/`], [post.headline, post.url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) };
+  html = html.replace('</head>', `\n<!-- blog-seo:start -->\n<script type="application/ld+json">${JSON.stringify(crumbs)}</script>\n<!-- blog-seo:end -->\n</head>`);
+  write(post.file, html);
+}
+
+// Journal index: list every article for search engines.
+{
+  let html = read('journal/index.html').replace(/\n?<!-- journal-seo:start -->[\s\S]*?<!-- journal-seo:end -->/g, '');
+  const blog = { '@context': 'https://schema.org', '@type': 'Blog', '@id': `${origin}/journal/#blog`, name: 'HouseInMeta Journal', url: `${origin}/journal/`, inLanguage: 'en', publisher, blogPost: posts.map(p => ({ '@type': 'BlogPosting', headline: p.headline, url: p.url, datePublished: p.date, image: p.image })) };
+  html = html.replace('</head>', `\n<!-- journal-seo:start -->\n<script type="application/ld+json">${JSON.stringify(blog)}</script>\n<!-- journal-seo:end -->\n</head>`);
+  write('journal/index.html', html);
+}
+
+const blogPages = posts.map(p => `/${p.file}`);
+const lastmod = new Map(posts.map(p => [`/${p.file}`, p.html.match(/"dateModified":"([^"]+)"/)?.[1] || p.date]));
+lastmod.set('/journal/', posts[0]?.date);
+const pages = ['/', '/fr/', ...locales.map(l => `/${l.file}`), '/contact.html', '/journal/', ...blogPages];
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(p => `  <url><loc>${origin}${p}</loc>${lastmod.get(p) ? `<lastmod>${lastmod.get(p)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 console.log(`Built ${locales.length} localized product pages and sitemap (${pages.length} URLs).`);

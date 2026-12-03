@@ -16,9 +16,12 @@ These phrases are initial translations for the product category, not verified se
 Edit the locale content and metadata in `scripts/build-seo.mjs`, then run:
 
 ```sh
+python scripts/optimize-images.py   # WebP copies of large images (needs Pillow)
 node scripts/build-seo.mjs
 node scripts/check-seo.mjs
 ```
+
+Run these after adding a blog article too. The build adds "Related articles" links (matched on the eyebrow topic tags), BreadcrumbList data, a complete BlogPosting (image, dates, publisher logo) and a dated sitemap entry. Each article needs a `<time datetime="…">` publish date and an `og:image`. The checker enforces these, plus descriptions of 165 characters or fewer.
 
 The build updates the existing French/English product headings and metadata and regenerates the other seven product pages, language links, robots.txt and sitemap.xml. Edit existing French/English journey content in their HTML files. Generated pages use the existing premium design. All translated copy is in static HTML; indexing does not depend on JavaScript.
 
